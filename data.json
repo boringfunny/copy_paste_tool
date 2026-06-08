@@ -1,0 +1,88 @@
+{
+  "tabs": [
+    {
+      "id": "03576bea-fcd8-44c2-afa6-05b88f8104b9",
+      "name": "默认",
+      "items": [
+        {
+          "id": "bae9175b-5741-4cdd-97a7-f3955a58fa20",
+          "description": "复制外服账号",
+          "content": "不不不不",
+          "created_at": "2026-04-30 16:35:47"
+        }
+      ]
+    },
+    {
+      "id": "ceb3830a-9b79-49f9-956f-ba31c37d461e",
+      "name": "战斗相关",
+      "items": [
+        {
+          "id": "ee79c817-54f0-4451-936a-e39c50843de9",
+          "description": "金币副本boss",
+          "content": "40005 30012001 1 1 95",
+          "created_at": "2026-05-13 20:05:39"
+        },
+        {
+          "id": "4359d199-d937-4a31-a72c-91078316cdc9",
+          "description": "50格子固定出怪一个",
+          "content": "20001 700110 1 0.1 50",
+          "created_at": "2026-05-16 10:21:06"
+        },
+        {
+          "id": "61860a75-bda0-4dc0-8667-3fb63c9a14c1",
+          "description": "初始连续出怪200个",
+          "content": "20001 700110 200 0.1",
+          "created_at": "2026-05-16 10:21:31"
+        },
+        {
+          "id": "1587fea4-f06a-4f30-9d8a-fc53b9fa6ab1",
+          "description": "回血怪",
+          "content": "20007 700110 1 0.1 96",
+          "created_at": "2026-05-18 15:51:40"
+        },
+        {
+          "id": "16f43127-b7fa-45c9-b310-73434c57a3de",
+          "description": "普通怪",
+          "content": "20002 700110 1 0.1 97",
+          "created_at": "2026-05-18 15:52:06"
+        },
+        {
+          "id": "841a4b01-e495-4b4c-9000-fb451bf8b87e",
+          "description": "普通怪 95格",
+          "content": "20001 700110 1 0.1 95",
+          "created_at": "2026-05-18 15:52:38"
+        }
+      ]
+    },
+    {
+      "id": "5120720a-12a8-4245-be86-937b700a9155",
+      "name": "账号相关",
+      "items": [
+        {
+          "id": "43c5e510-32a7-4341-8884-f6a538f9b576",
+          "description": "怪物不走号1",
+          "content": "1838_weixin_3",
+          "created_at": "2026-05-08 11:50:11"
+        },
+        {
+          "id": "fe0e2c33-bf01-4c34-b8fb-98571e093f3a",
+          "description": "怪物不走号2",
+          "content": "1472_weixin_9",
+          "created_at": "2026-05-08 11:50:31"
+        },
+        {
+          "id": "27375675-e96d-48f2-9e15-875e28b03495",
+          "description": "诺亚号",
+          "content": "gm 复制外服账号id suwan 2 289 nn500",
+          "created_at": "2026-05-08 16:58:58"
+        },
+        {
+          "id": "84f99824-12ea-4010-8051-9a4e7e6faf4a",
+          "description": "充了11万的大佬",
+          "content": "gm 复制外服账号rid 5_yongshi_3 xx001",
+          "created_at": "2026-05-18 11:22:36"
+        }
+      ]
+    }
+  ]
+}
