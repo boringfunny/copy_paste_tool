@@ -6,3 +6,5 @@ dist/
 .tools/
 
 *.log
+data/
+data.json.tmp

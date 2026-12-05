@@ -10,7 +10,7 @@ a = Analysis(
         ('C:\\Users\\Administrator\\AppData\\Local\\Python\\pythoncore-3.14-64\\tcl\\tk8.6', '_tk_data'),
         ('zhandie.ico', '.'),
     ],
-    hiddenimports=['tkinter'],
+    hiddenimports=['tkinter', 'sqlite3', 'PIL.ImageTk', 'PIL.PngImagePlugin', 'PIL.BmpImagePlugin', 'PIL.JpegImagePlugin', 'PIL.GifImagePlugin', 'PIL.TiffImagePlugin', 'PIL.WebPImagePlugin'],
     hookspath=['.tools\\pyinstaller_hooks'],
     hooksconfig={},
     runtime_hooks=['.tools\\pyinstaller_hooks\\rthook_tk_paths.py'],

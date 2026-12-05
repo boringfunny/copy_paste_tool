@@ -8,6 +8,11 @@ from datetime import datetime
 import tkinter as tk
 from tkinter import ttk
 from tkinter import font as tkfont
+from pathlib import Path
+import queue
+
+from clipboard_history import HistoryService
+from history_ui import HISTORY_TAB_ID, HistoryView
 
 
 class RowHeights:
@@ -42,6 +47,13 @@ class RowHeights:
                 y -= self.tree[candidate]
             bit >>= 1
         return min(index, max(len(self.values) - 1, 0))
+
+    def extend(self, count, estimate=86):
+        for _ in range(count):
+            index = len(self.values) + 1
+            weight = self.prefix(index - 1) - self.prefix(index - (index & -index)) + estimate
+            self.values.append(estimate)
+            self.tree.append(weight)
 
 
 class RoundedButton(tk.Canvas):
@@ -83,6 +95,7 @@ class RoundedButton(tk.Canvas):
         self.font = font
         self.text = text
         self.current_bg = bg
+        self.enabled = True
         self.shape_id = None
         self.text_id = None
         self.configure(cursor="hand2")
@@ -120,19 +133,29 @@ class RoundedButton(tk.Canvas):
         self.text_id = self.create_text(width // 2, height // 2, text=self.text, fill=self.fg, font=self.font)
 
     def set_color(self, color):
+        if not self.enabled:
+            color = "#d1d5db"
         if self.current_bg == color:
             return
         self.current_bg = color
         self.itemconfigure(self.shape_id, fill=color, outline=color)
 
     def on_release(self, event):
+        if not self.enabled:
+            return
         self.set_color(self.hover_bg)
         if self.command:
             self.command()
 
+    def set_enabled(self, enabled):
+        self.enabled = enabled
+        self.configure(cursor="hand2" if enabled else "arrow")
+        self.itemconfigure(self.text_id, fill=self.fg if enabled else "#6b7280")
+        self.set_color(self.normal_bg)
+
 
 class CopyPasteTool:
-    def __init__(self, root):
+    def __init__(self, root, history_service=None):
         self.root = root
         self.root.title("快速复制文本工具")
         self.root.geometry("640x750")
@@ -160,10 +183,21 @@ class CopyPasteTool:
         self._refresh_after_id = None
         self._render_after_ids = {}
         self.max_cached_tabs = 4
+        self.settings = {}
+        self._data_extra = {}
+        self.clipboard_history_enabled = True
+        self._history_after_id = None
+        self._closing = False
+        self._history_error_shown = False
 
         self.load_data()
+        self.history_service = history_service or HistoryService(Path(self.get_application_path()) / "data")
         self.apply_window_icon(self.root)
         self.create_widgets()
+        self.history_service.start(self.clipboard_history_enabled)
+        self._history_after_id = self.root.after(50, self.poll_history)
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.root.bind("<Destroy>", lambda event: self.close(destroy=False) if event.widget == self.root else None, add="+")
 
     def resource_path(self, relative_path):
         base_path = getattr(sys, "_MEIPASS", self.get_application_path())
@@ -223,6 +257,11 @@ class CopyPasteTool:
             return
 
         tabs = data.get("tabs", [])
+        self._data_extra = {key: value for key, value in data.items() if key != "tabs"}
+        settings = data.get("settings", {})
+        self.settings = settings if isinstance(settings, dict) else {}
+        enabled = self.settings.get("clipboard_history_enabled", True)
+        self.clipboard_history_enabled = enabled if isinstance(enabled, bool) else True
         self.tabs = tabs if isinstance(tabs, list) and tabs else [self.get_default_tab()]
         for tab in self.tabs:
             tab.setdefault("id", str(uuid.uuid4()))
@@ -231,10 +270,61 @@ class CopyPasteTool:
 
     def save_data(self):
         try:
-            with open(self.data_file, "w", encoding="utf-8") as f:
-                json.dump({"tabs": self.tabs}, f, ensure_ascii=False, indent=2)
+            payload = {**self._data_extra, "tabs": self.tabs,
+                       "settings": {**self.settings, "clipboard_history_enabled": self.clipboard_history_enabled}}
+            temporary = self.data_file + ".tmp"
+            with open(temporary, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=2)
+            os.replace(temporary, self.data_file)
         except Exception as e:
             self.show_error("错误", f"保存数据失败: {e}")
+
+    def set_clipboard_history_enabled(self, enabled):
+        self.clipboard_history_enabled = bool(enabled)
+        self.history_service.set_enabled(self.clipboard_history_enabled)
+        self.history_view.enabled.set(self.clipboard_history_enabled)
+        self._history_error_shown = False
+        self.save_data()
+
+    def poll_history(self):
+        self._history_after_id = None
+        changed = False
+        for _ in range(20):
+            try:
+                event = self.history_service.events.get_nowait()
+            except queue.Empty:
+                break
+            if event["type"] == "changed":
+                changed = True
+            elif event["type"] == "copied":
+                self.log_message("已复制剪切板记录")
+            else:
+                self.history_view.handle(event)
+                if event["type"] == "fatal":
+                    self.clipboard_history_enabled = False
+                    self.save_data()
+                    if not self._history_error_shown:
+                        self._history_error_shown = True
+                        self.show_error("剪切板记录已暂停", event["message"])
+        if changed:
+            if self.history_view.active:
+                self.history_view.reload()
+            else:
+                self.history_view.loaded = False
+        if not self._closing:
+            self._history_after_id = self.root.after(50, self.poll_history)
+
+    def close(self, destroy=True):
+        if self._closing:
+            return
+        self._closing = True
+        for after_id in [self._history_after_id, self._refresh_after_id, *self._render_after_ids.values()]:
+            if after_id is not None:
+                self.root.after_cancel(after_id)
+        self.history_view.shutdown()
+        self.history_service.close()
+        if destroy:
+            self.root.destroy()
 
     def show_modal_message(self, title, message, kind="info", buttons=("确定",)):
         dialog = tk.Toplevel(self.root)
@@ -317,6 +407,7 @@ class CopyPasteTool:
 
         delete_tab_btn = self.make_button(toolbar_frame, "删除页签", self.delete_tab, "danger", 105)
         delete_tab_btn.pack(side="left", padx=5)
+        self.normal_tab_buttons = (create_btn, rename_tab_btn, delete_tab_btn)
 
         notebook_frame = ttk.Frame(self.root)
         notebook_frame.pack(fill="both", expand=True, padx=10, pady=5)
@@ -324,6 +415,10 @@ class CopyPasteTool:
         self.notebook = ttk.Notebook(notebook_frame)
         self.notebook.pack(fill="both", expand=True)
         self.notebook.bind("<<NotebookTabChanged>>", self.on_tab_changed)
+
+        self.history_view = HistoryView(self, self.history_service, RowHeights)
+        self.notebook.add(self.history_view, text="  剪切板记录  ")
+        self.tab_ids_by_frame[str(self.history_view)] = HISTORY_TAB_ID
 
         self.refresh_tabs(initial=True)
         self.root.bind_all("<MouseWheel>", self.on_mousewheel)
@@ -363,8 +458,8 @@ class CopyPasteTool:
             else:
                 self.notebook.tab(self.tab_frames[tab_id], text=f"  {tab['name']}  ")
 
-        if initial and self.tabs:
-            self.notebook.select(self.tab_frames[self.tabs[0]["id"]])
+        if initial:
+            self.notebook.select(self.history_view)
         self.refresh_current_list()
 
     def create_tab_container(self, tab):
@@ -618,10 +713,23 @@ class CopyPasteTool:
         selected_tab_id = self.get_selected_tab_id()
         if selected_tab_id is not None:
             self.current_tab_id = selected_tab_id
-            self.schedule_refresh_current_list()
+            is_history = selected_tab_id == HISTORY_TAB_ID
+            self.history_view.active = is_history
+            for button in self.normal_tab_buttons:
+                button.set_enabled(not is_history)
+            if is_history:
+                self.history_view.activate()
+            else:
+                self.schedule_refresh_current_list()
 
     def on_mousewheel(self, event):
         tab_id = self.get_selected_tab_id()
+        if tab_id == HISTORY_TAB_ID and event.widget.winfo_toplevel() == self.root:
+            units = -int(event.delta / 120)
+            if units:
+                self.history_view.scroll("scroll", units, "units")
+                return "break"
+            return
         canvas = self.tab_canvases.get(tab_id)
         # A modal editor's text field must keep its own wheel events.
         if canvas is None or event.widget.winfo_toplevel() != self.root:
@@ -637,6 +745,8 @@ class CopyPasteTool:
 
     def get_current_tab(self):
         selected_id = self.get_selected_tab_id() or self.current_tab_id
+        if selected_id == HISTORY_TAB_ID:
+            return None
         tab = self.tabs_by_id.get(selected_id)
         if tab is not None:
             self.current_tab_id = selected_id

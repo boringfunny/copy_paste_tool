@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from main import CopyPasteTool, RoundedButton, RowHeights
+from fakes import NullHistoryService
 
 
 class RowHeightsTests(unittest.TestCase):
@@ -42,16 +43,17 @@ class RenderingTests(unittest.TestCase):
             for t in range(30)
         ]
         with patch.object(CopyPasteTool, "load_data", lambda app: setattr(app, "tabs", self.tabs)):
-            self.app = CopyPasteTool(self.root)
+            self.app = CopyPasteTool(self.root, history_service=NullHistoryService())
         self.temp = tempfile.TemporaryDirectory()
         self.app.data_file = str(Path(self.temp.name) / "data.json")
+        self.app.notebook.select(self.app.tab_frames["0"])
         self.settle()
 
     def tearDown(self):
         try:
             self.assertEqual(self.errors, [], f"Tk callback failures: {self.errors}")
         finally:
-            self.root.destroy()
+            self.app.close()
             self.temp.cleanup()
 
     def settle(self):
